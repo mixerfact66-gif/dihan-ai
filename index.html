@@ -571,7 +571,7 @@ async function makeImage(prompt){
   }catch(e){ if(e.status!==429&&e.status!==403)throw e; }
   let en=prompt;
   try{
-    const tr=await gemini("gemini-3.5-flash-lite",[{role:"user",parts:[{text:"Translate this image request into a clear English image-generation prompt. Reply with only the English prompt, nothing else: "+prompt}]}]);
+    const tr=await gemini("gemini-3.5-flash-lite",[{role:"user",parts:[{text:"Translate this image request into a detailed, beautiful English image-generation prompt with subject, setting, lighting and style. Reply with only the English prompt, nothing else: "+prompt}]}]);
     const tp=(tr.candidates&&tr.candidates[0]&&tr.candidates[0].content&&tr.candidates[0].content.parts||[]).filter(x=>x.text).map(x=>x.text).join("").trim();
     if(tp)en=tp;
   }catch(e){}
