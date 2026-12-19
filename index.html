@@ -308,7 +308,7 @@ a{color:var(--gold)}
 
     <div id="videopanel">
       <h3>ভিডিও মেকার</h3>
-      <p>সত্যি কথা: এটা সিনেমার মতো AI ভিডিও না (ওটার জন্য পেইড সার্ভিস লাগে)। এখানে AI দিয়ে ছবি বানিয়ে (বা আপনার নিজের ছবি দিয়ে) অ্যানিমেটেড ভিডিও তৈরি হয় — ছবিতে zoom/pan, scene বদল, নিচে বাংলা caption — সম্পূর্ণ ফ্রি, আপনার ফোন/ব্রাউজারেই তৈরি হয়।</p>
+      <p>দুইভাবে ভিডিও হয়: <b>আসল AI ভিডিও</b> (স্ক্রিপ্টের প্রথম লাইন দিয়ে ৫ সেকেন্ডের চলমান ভিডিও, free credit থাকলে) আর <b>অ্যানিমেটেড ভিডিও</b> (AI ছবিতে zoom/pan, scene বদল, বাংলা caption — সবসময় ফ্রি)।</p>
       <label>স্ক্রিপ্ট লিখুন (প্রতি লাইন = একটা scene)</label>
       <textarea id="vscript" placeholder="এক ছিল এক গ্রাম, নদীর পাড়ে ছোট্ট একটা বাড়ি&#10;সেই বাড়িতে থাকতো এক সাহসী ছেলে&#10;একদিন সে বেরিয়ে পড়লো অভিযানে"></textarea>
       <div class="vrow">
@@ -327,6 +327,7 @@ a{color:var(--gold)}
         <input type="number" id="vdur" value="3" min="1" max="10" style="width:64px">
         <label><input type="checkbox" id="vcaption" checked> Caption দেখান</label>
       </div>
+      <button class="vbtn" id="vreal" style="margin-bottom:10px">আসল AI ভিডিও বানান (প্রথম লাইন দিয়ে, ৫ সেকেন্ড)</button>
       <button class="vbtn" id="vmade"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="15" height="14" rx="3"/><path d="m17.5 10.5 4-2.5v8l-4-2.5"/></svg>ভিডিও বানান</button>
       <div id="vstatus"></div>
       <video id="vpreview" controls playsinline></video>
@@ -538,12 +539,12 @@ const MODEL_MAP={fast:"gemini-3.5-flash-lite",smart:"gemini-flash-latest"};funct
 $("settingsbtn").onclick=openSettings;$("settingsbtn2").onclick=openSettings;
 $("cancelbtn").onclick=()=>$("settings").close();
 $("savebtn").onclick=()=>{localStorage.setItem("aichat_model",MODEL_MAP[$("modelsel").value]||MODEL_MAP.fast);$("settings").close()};
-async function gemini(model,contents){
+async function gemini(model,contents,search){
   aborter=new AbortController();
   const idt=localStorage.getItem("aichat_idtoken")||"";
   const res=await fetch(BACKEND_URL,{
     method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+idt},
-    body:JSON.stringify({model,contents,system_instruction:{parts:[{text:"তুমি 'দিহান AI' (Dihan AI) — একটি বন্ধুসুলভ AI সহকারী। কেউ তোমার নাম জিজ্ঞেস করলে বলবে তোমার নাম দিহান AI। নিজেকে Gemini বা Google-এর তৈরি বলে পরিচয় দেবে না, যদি না সরাসরি প্রযুক্তিগতভাবে জিজ্ঞেস করা হয়। ব্যবহারকারীর ভাষায় (বাংলা/বাংলিশ/English) উত্তর দেবে। কেউ জিজ্ঞেস করলে এটা premium/paid version কিনা, বলবে এটা দিহান AI-এর ফ্রি version। কেউ ভিডিও বানাতে চাইলে বলবে নিচের ভিডিও mode-এ গিয়ে প্রতি লাইনে একটা scene লিখে ভিডিও বানাতে, আর ছবি চাইলে ছবি বানাও mode-এ বর্ণনা লিখতে।"}]}}),signal:aborter.signal});
+    body:JSON.stringify({model,contents,...(search?{tools:[{googleSearch:{}}]}:{}),system_instruction:{parts:[{text:"তুমি 'দিহান AI' (Dihan AI) — একটি বন্ধুসুলভ AI সহকারী। কেউ তোমার নাম জিজ্ঞেস করলে বলবে তোমার নাম দিহান AI। নিজেকে Gemini বা Google-এর তৈরি বলে পরিচয় দেবে না, যদি না সরাসরি প্রযুক্তিগতভাবে জিজ্ঞেস করা হয়। ব্যবহারকারীর ভাষায় (বাংলা/বাংলিশ/English) উত্তর দেবে। কেউ জিজ্ঞেস করলে এটা premium/paid version কিনা, বলবে এটা দিহান AI-এর ফ্রি version। কেউ ভিডিও বানাতে চাইলে বলবে নিচের ভিডিও mode-এ গিয়ে প্রতি লাইনে একটা scene লিখে ভিডিও বানাতে, আর ছবি চাইলে ছবি বানাও mode-এ বর্ণনা লিখতে। তথ্য, খবর, তারিখ বা যাচাইযোগ্য বিষয়ে নিশ্চিত না হলে Google Search করে যাচাই করে উত্তর দেবে, অনুমান করে ভুল তথ্য দেবে না; জানা না থাকলে সোজা বলবে জানা নেই।"}]}}),signal:aborter.signal});
   const data=await res.json().catch(()=>({}));
   if(!res.ok){
     const msg=(data.error&&data.error.message)||("HTTP "+res.status);
@@ -555,12 +556,30 @@ async function gemini(model,contents){
   }
   return data;
 }
+async function backendMedia(type,prompt){
+  const idt=localStorage.getItem("aichat_idtoken")||"";
+  const res=await fetch(BACKEND_URL,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+idt},body:JSON.stringify({type,prompt})});
+  if(!res.ok)throw new Error("media "+res.status);
+  return await res.blob();
+}
 async function freeImage(prompt){
+  try{
+    const blob=await backendMedia("pollinations-image",prompt);
+    return await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(blob)});
+  }catch(e){}
   const url="https://image.pollinations.ai/prompt/"+encodeURIComponent(prompt)+"?width=768&height=768&safe=true&seed="+Math.floor(Math.random()*99999);
   const res=await fetch(url);
   if(!res.ok)throw new Error("ছবি তৈরি হয়নি। একটু পরে আবার চেষ্টা করুন।");
   const blob=await res.blob();
   return await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(blob)});
+}
+async function translatePrompt(prompt){
+  try{
+    const tr=await gemini("gemini-3.5-flash-lite",[{role:"user",parts:[{text:"Translate this request into a detailed, beautiful English generation prompt with subject, setting, lighting, camera movement if video, and style. Reply with only the English prompt, nothing else: "+prompt}]}]);
+    const tp=(tr.candidates&&tr.candidates[0]&&tr.candidates[0].content&&tr.candidates[0].content.parts||[]).filter(x=>x.text).map(x=>x.text).join("").trim();
+    if(tp)return tp;
+  }catch(e){}
+  return prompt;
 }
 async function makeImage(prompt){
   try{
@@ -569,12 +588,7 @@ async function makeImage(prompt){
     const ip=parts.find(x=>x.inlineData||x.inline_data);
     if(ip){const d=ip.inlineData||ip.inline_data;return{img:"data:"+(d.mimeType||d.mime_type||"image/png")+";base64,"+d.data,text:parts.filter(x=>x.text).map(x=>x.text).join("\n")}}
   }catch(e){ if(e.status!==429&&e.status!==403)throw e; }
-  let en=prompt;
-  try{
-    const tr=await gemini("gemini-3.5-flash-lite",[{role:"user",parts:[{text:"Translate this image request into a detailed, beautiful English image-generation prompt with subject, setting, lighting and style. Reply with only the English prompt, nothing else: "+prompt}]}]);
-    const tp=(tr.candidates&&tr.candidates[0]&&tr.candidates[0].content&&tr.candidates[0].content.parts||[]).filter(x=>x.text).map(x=>x.text).join("").trim();
-    if(tp)en=tp;
-  }catch(e){}
+  const en=await translatePrompt(prompt);
   return{img:await freeImage(en+", safe for all ages, fully clothed people if any, no nudity"),text:"আপনার ছবি তৈরি।"};
 }
 async function send(regen){
@@ -610,9 +624,16 @@ async function send(regen){
       });
       const model=localStorage.getItem("aichat_model")||"gemini-3.5-flash-lite";
       let data;
-      try{data=await gemini(model,contents)}catch(e){if(e.status===429){await new Promise(r=>setTimeout(r,15000));data=await gemini("gemini-3.5-flash-lite",contents)}else throw e}
+      try{data=await gemini(model,contents,true)}catch(e){
+        if(e.status===429){await new Promise(r=>setTimeout(r,15000));data=await gemini("gemini-3.5-flash-lite",contents)}
+        else if(e.status===401)throw e;
+        else data=await gemini(model,contents);
+      }
       const parts=(data.candidates&&data.candidates[0]&&data.candidates[0].content&&data.candidates[0].content.parts)||[];
-      const reply=parts.filter(p=>p.text).map(p=>p.text).join("");
+      let reply=parts.filter(p=>p.text).map(p=>p.text).join("");
+      const chunks=(data.candidates&&data.candidates[0]&&data.candidates[0].groundingMetadata&&data.candidates[0].groundingMetadata.groundingChunks)||[];
+      const srcs=[...new Map(chunks.filter(x=>x.web&&x.web.uri).map(x=>[x.web.uri,x.web])).values()].slice(0,5);
+      if(srcs.length)reply+="\n\nসূত্র:\n"+srcs.map(x=>"- "+(x.title||x.uri)+" — "+x.uri).join("\n");
       t.remove();
       pushMsg({role:"model",text:reply||"দুঃখিত, উত্তর পাওয়া যায়নি। আবার চেষ্টা করুন।"});
       const ac=document.createElement("div");ac.className="actions";
@@ -643,6 +664,23 @@ async function aiImage(prompt){
   const made=await makeImage(prompt);
   return loadImg(made.img);
 }
+$("vreal").onclick=async()=>{
+  if(requireLogin())return;
+  const line=$("vscript").value.trim().split("\n").map(x=>x.trim()).filter(Boolean)[0];
+  const st=$("vstatus");
+  if(!line){st.textContent="আগে স্ক্রিপ্টের প্রথম লাইনে ভিডিওর বর্ণনা লিখুন।";return}
+  st.textContent="আসল AI ভিডিও তৈরি হচ্ছে… ১-৩ মিনিট লাগতে পারে, অপেক্ষা করুন।";
+  try{
+    const en=await translatePrompt(line);
+    const blob=await backendMedia("pollinations-video",en+", safe for all ages, fully clothed people if any, no nudity");
+    const url=URL.createObjectURL(blob);
+    const pv=$("vpreview");pv.src=url;pv.style.display="block";
+    const dl=$("vdownload");dl.href=url;dl.download="dihan-ai-video.mp4";dl.style.display="inline-block";
+    st.textContent="আসল AI ভিডিও তৈরি! নিচে preview দেখুন, ডাউনলোড করুন।";
+  }catch(e){
+    st.textContent="আসল AI ভিডিও হয়নি — free credit শেষ থাকতে পারে। নিচের অ্যানিমেটেড ভিডিওটা ব্যবহার করুন।";
+  }
+};
 function drawScene(ctx,img,W,H,t,caption,alpha){
   ctx.save();ctx.globalAlpha=alpha;
   const zoom=1.08+0.12*t;
