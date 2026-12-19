@@ -556,7 +556,7 @@ async function gemini(model,contents){
   return data;
 }
 async function freeImage(prompt){
-  const url="https://image.pollinations.ai/prompt/"+encodeURIComponent(prompt)+"?width=768&height=768&seed="+Math.floor(Math.random()*99999);
+  const url="https://image.pollinations.ai/prompt/"+encodeURIComponent(prompt)+"?width=768&height=768&safe=true&seed="+Math.floor(Math.random()*99999);
   const res=await fetch(url);
   if(!res.ok)throw new Error("ছবি তৈরি হয়নি। একটু পরে আবার চেষ্টা করুন।");
   const blob=await res.blob();
@@ -569,7 +569,13 @@ async function makeImage(prompt){
     const ip=parts.find(x=>x.inlineData||x.inline_data);
     if(ip){const d=ip.inlineData||ip.inline_data;return{img:"data:"+(d.mimeType||d.mime_type||"image/png")+";base64,"+d.data,text:parts.filter(x=>x.text).map(x=>x.text).join("\n")}}
   }catch(e){ if(e.status!==429&&e.status!==403)throw e; }
-  return{img:await freeImage(prompt),text:"আপনার ছবি তৈরি।"};
+  let en=prompt;
+  try{
+    const tr=await gemini("gemini-3.5-flash-lite",[{role:"user",parts:[{text:"Translate this image request into a clear English image-generation prompt. Reply with only the English prompt, nothing else: "+prompt}]}]);
+    const tp=(tr.candidates&&tr.candidates[0]&&tr.candidates[0].content&&tr.candidates[0].content.parts||[]).filter(x=>x.text).map(x=>x.text).join("").trim();
+    if(tp)en=tp;
+  }catch(e){}
+  return{img:await freeImage(en+", safe for all ages, fully clothed people if any, no nudity"),text:"আপনার ছবি তৈরি।"};
 }
 async function send(regen){
   if(busy){if(aborter)aborter.abort();return}
