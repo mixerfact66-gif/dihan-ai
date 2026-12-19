@@ -410,6 +410,7 @@ a{color:var(--gold)}
 "use strict";
 /* ===== Google Login সেটআপ =====
    এখানে আপনার OAuth Client ID বসাতে পারেন, অথবা app-এর সেটিংস থেকে বসালেও হবে। */
+const BACKEND_URL="https://dihan-ai-backend.mixerfact66.workers.dev";
 const GOOGLE_CLIENT_ID="920005233156-cmhap6ej5s650npq72mol9f52p4ousg3.apps.googleusercontent.com";
 const $=id=>document.getElementById(id);
 const ICON={
@@ -570,9 +571,11 @@ $("cancelbtn").onclick=()=>$("settings").close();
 $("savebtn").onclick=()=>{localStorage.setItem("aichat_gclient",$("gclientinput").value.trim());initGSI();localStorage.setItem("aichat_key",$("keyinput").value.trim());localStorage.setItem("aichat_model",MODEL_MAP[$("modelsel").value]||MODEL_MAP.fast);$("settings").close();alert("সেভ হয়েছে। এখন চ্যাট শুরু করুন।")};
 async function gemini(model,contents){
   aborter=new AbortController();
-  const res=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+model+":generateContent",{
-    method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":apiKey()},
-    body:JSON.stringify({contents,system_instruction:{parts:[{text:"তুমি 'দিহান AI' (Dihan AI) — একটি বন্ধুসুলভ AI সহকারী। কেউ তোমার নাম জিজ্ঞেস করলে বলবে তোমার নাম দিহান AI। নিজেকে Gemini বা Google-এর তৈরি বলে পরিচয় দেবে না, যদি না সরাসরি প্রযুক্তিগতভাবে জিজ্ঞেস করা হয়। ব্যবহারকারীর ভাষায় (বাংলা/বাংলিশ/English) উত্তর দেবে।"}]}}),signal:aborter.signal});
+  const idt=localStorage.getItem("aichat_idtoken")||"";
+  const useBackend=!!(user&&idt);
+  const res=await fetch(useBackend?BACKEND_URL:"https://generativelanguage.googleapis.com/v1beta/models/"+model+":generateContent",{
+    method:"POST",headers:useBackend?{"Content-Type":"application/json","Authorization":"Bearer "+idt}:{"Content-Type":"application/json","x-goog-api-key":apiKey()},
+    body:JSON.stringify({model,contents,system_instruction:{parts:[{text:"তুমি 'দিহান AI' (Dihan AI) — একটি বন্ধুসুলভ AI সহকারী। কেউ তোমার নাম জিজ্ঞেস করলে বলবে তোমার নাম দিহান AI। নিজেকে Gemini বা Google-এর তৈরি বলে পরিচয় দেবে না, যদি না সরাসরি প্রযুক্তিগতভাবে জিজ্ঞেস করা হয়। ব্যবহারকারীর ভাষায় (বাংলা/বাংলিশ/English) উত্তর দেবে। কেউ জিজ্ঞেস করলে এটা premium/paid version কিনা, বলবে এটা দিহান AI-এর ফ্রি version।"}]}}),signal:aborter.signal});
   const data=await res.json().catch(()=>({}));
   if(!res.ok){
     const msg=(data.error&&data.error.message)||("HTTP "+res.status);
@@ -588,7 +591,7 @@ async function send(regen){
   let text=$("input").value.trim();
   if(regen&&lastPrompt)text=lastPrompt;
   if(!text&&!pendingImg)return;
-  if(!apiKey()){openSettings();showSetup();return}
+  if(!user&&!apiKey()){openSettings();showSetup();return}
   if(!cur())newChat();
   const c=cur();
   if(!regen){
@@ -684,7 +687,7 @@ $("vmade").onclick=async()=>{
   const lines=$("vscript").value.split("\n").map(x=>x.trim()).filter(Boolean);
   const source=$("vsource").value;
   if(source==="ai"&&!lines.length){st.textContent="আগে স্ক্রিপ্ট লিখুন (প্রতি লাইনে একটা scene)।";return}
-  if(source==="ai"&&!apiKey()){openSettings();showSetup();st.textContent="AI ছবির জন্য আগে Key বসান।";return}
+  if(source==="ai"&&!user&&!apiKey()){openSettings();showSetup();st.textContent="AI ছবির জন্য আগে Key বসান।";return}
   if(source==="upload"&&!vImages.length){st.textContent="আগে ছবি বেছে নিন।";return}
   if(!window.MediaRecorder){st.textContent="দুঃখিত, এই ব্রাউজারে ভিডিও রেকর্ডিং সাপোর্ট নেই। Chrome ব্যবহার করুন।";return}
   btn.disabled=true;$("vpreview").style.display="none";$("vdownload").style.display="none";
@@ -794,7 +797,7 @@ function enterApp(){
   loadChats();updateProfile();
   $("login").classList.remove("show");
   if(!chats.length)newChat();else{renderList();renderMsgs()}
-  if(!apiKey())showSetup();
+  if(!user&&!apiKey())showSetup();
 }
 function showLogin(){
   $("login").classList.add("show");initGSI();
@@ -803,14 +806,14 @@ function onCredential(resp){
   try{
     const p=decodeJwt(resp.credential);
     user={name:p.name||"",email:p.email||"",picture:p.picture||""};
-    localStorage.setItem("aichat_user",JSON.stringify(user));
+    localStorage.setItem("aichat_user",JSON.stringify(user));localStorage.setItem("aichat_idtoken",resp.credential);
     enterApp();
   }catch(e){$("loginerr").textContent="লগইন হয়নি, আবার চেষ্টা করুন।"}
 }
 function logout(){
   if(window.google&&google.accounts&&google.accounts.id)google.accounts.id.disableAutoSelect();
   user=null;guest=false;chats=[];curId=null;
-  localStorage.removeItem("aichat_user");
+  localStorage.removeItem("aichat_user");localStorage.removeItem("aichat_idtoken");
   updateProfile();renderList();renderMsgs();showLogin();
 }
 let gsiTries=0;
