@@ -547,12 +547,29 @@ async function gemini(model,contents){
   const data=await res.json().catch(()=>({}));
   if(!res.ok){
     const msg=(data.error&&data.error.message)||("HTTP "+res.status);
-    if(res.status===401){localStorage.removeItem("aichat_idtoken");throw new Error("লগইনের মেয়াদ শেষ হয়ে গেছে। আবার Gmail দিয়ে লগইন করুন।")}
-    if(res.status===429)throw new Error("ফ্রি কোটা শেষ হয়ে গেছে বা বেশি রিকোয়েস্ট হয়েছে। কিছুক্ষণ পরে আবার চেষ্টা করুন।");
-    if(res.status===403)throw new Error("এই অনুরোধের অনুমতি নেই। আবার লগইন করে চেষ্টা করুন।");
-    throw new Error("সমস্যা হয়েছে: "+msg);
+    const fail=m=>{const e=new Error(m);e.status=res.status;return e};
+    if(res.status===401){localStorage.removeItem("aichat_idtoken");throw fail("লগইনের মেয়াদ শেষ হয়ে গেছে। আবার Gmail দিয়ে লগইন করুন।")}
+    if(res.status===429)throw fail("ফ্রি কোটা শেষ হয়ে গেছে বা বেশি রিকোয়েস্ট হয়েছে। কিছুক্ষণ পরে আবার চেষ্টা করুন।");
+    if(res.status===403)throw fail("এই অনুরোধের অনুমতি নেই। আবার লগইন করে চেষ্টা করুন।");
+    throw fail("সমস্যা হয়েছে: "+msg);
   }
   return data;
+}
+async function freeImage(prompt){
+  const url="https://image.pollinations.ai/prompt/"+encodeURIComponent(prompt)+"?width=768&height=768&seed="+Math.floor(Math.random()*99999);
+  const res=await fetch(url);
+  if(!res.ok)throw new Error("ছবি তৈরি হয়নি। একটু পরে আবার চেষ্টা করুন।");
+  const blob=await res.blob();
+  return await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(blob)});
+}
+async function makeImage(prompt){
+  try{
+    const data=await gemini("gemini-2.5-flash-image",[{role:"user",parts:[{text:prompt}]}]);
+    const parts=(data.candidates&&data.candidates[0]&&data.candidates[0].content&&data.candidates[0].content.parts)||[];
+    const ip=parts.find(x=>x.inlineData||x.inline_data);
+    if(ip){const d=ip.inlineData||ip.inline_data;return{img:"data:"+(d.mimeType||d.mime_type||"image/png")+";base64,"+d.data,text:parts.filter(x=>x.text).map(x=>x.text).join("\n")}}
+  }catch(e){ if(e.status!==429&&e.status!==403)throw e; }
+  return{img:await freeImage(prompt),text:"আপনার ছবি তৈরি।"};
 }
 async function send(regen){
   if(busy){if(aborter)aborter.abort();return}
@@ -574,14 +591,9 @@ async function send(regen){
   $("wrap").appendChild(t);$("messages").scrollTop=$("messages").scrollHeight;
   try{
     if(mode==="image"){
-      const data=await gemini("gemini-2.5-flash-image",[{role:"user",parts:[{text}]}]);
-      const parts=(data.candidates&&data.candidates[0]&&data.candidates[0].content&&data.candidates[0].content.parts)||[];
-      const ip=parts.find(p=>p.inlineData||p.inline_data);
-      const tp=parts.filter(p=>p.text).map(p=>p.text).join("\n");
-      if(!ip)throw new Error("ছবি তৈরি হয়নি। অন্য বর্ণনা দিয়ে চেষ্টা করুন।"+(tp?"\n"+tp:""));
-      const d=ip.inlineData||ip.inline_data;
+      const made=await makeImage(text);
       t.remove();
-      pushMsg({role:"model",text:tp||"আপনার ছবি তৈরি।",img:"data:"+(d.mimeType||d.mime_type||"image/png")+";base64,"+d.data,generated:true});
+      pushMsg({role:"model",text:made.text||"আপনার ছবি তৈরি।",img:made.img,generated:true});
     }else{
       const contents=c.msgs.filter(m=>!m.generated).slice(-30).map(m=>{
         const parts=[];
@@ -591,7 +603,8 @@ async function send(regen){
         return{role:m.role,parts};
       });
       const model=localStorage.getItem("aichat_model")||"gemini-3.5-flash-lite";
-      const data=await gemini(model,contents);
+      let data;
+      try{data=await gemini(model,contents)}catch(e){if(e.status===429&&model!=="gemini-3.5-flash-lite")data=await gemini("gemini-3.5-flash-lite",contents);else throw e}
       const parts=(data.candidates&&data.candidates[0]&&data.candidates[0].content&&data.candidates[0].content.parts)||[];
       const reply=parts.filter(p=>p.text).map(p=>p.text).join("");
       t.remove();
@@ -621,12 +634,8 @@ $("vfiles").onchange=e=>{
 };
 function loadImg(src){return new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=src})}
 async function aiImage(prompt){
-  const data=await gemini("gemini-2.5-flash-image",[{role:"user",parts:[{text:prompt}]}]);
-  const parts=(data.candidates&&data.candidates[0]&&data.candidates[0].content&&data.candidates[0].content.parts)||[];
-  const ip=parts.find(p=>p.inlineData||p.inline_data);
-  if(!ip)throw new Error("AI ছবি তৈরি হয়নি");
-  const d=ip.inlineData||ip.inline_data;
-  return loadImg("data:"+(d.mimeType||d.mime_type||"image/png")+";base64,"+d.data);
+  const made=await makeImage(prompt);
+  return loadImg(made.img);
 }
 function drawScene(ctx,img,W,H,t,caption,alpha){
   ctx.save();ctx.globalAlpha=alpha;
